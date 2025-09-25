@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-50">
+    <div id="app" class="max-w-6xl mx-auto p-6">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center mb-6">
+                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center mr-3">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">Document Analyzer</h1>
+                    <p class="text-gray-600">AI-powered comprehensive document analysis</p>
+                </div>
+                <div class="ml-auto">
+                    <div class="px-3 py-1 rounded-full text-sm" :class="statusClass">
+                        {{ status }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Input -->
+            <div v-if="!analyzing && !result" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Document Text</label>
+                    <textarea 
+                        v-model="inputText" 
+                        placeholder="Paste document text here or it will be filled automatically from PDF parser..."
+                        class="w-full h-40 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    ></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">User Query (Optional)</label>
+                    <input 
+                        v-model="userInput" 
+                        placeholder="What specific analysis are you looking for?"
+                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                </div>
+
+                <button 
+                    @click="analyzeDocument" 
+                    :disabled="!inputText.trim()"
+                    class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 disabled:bg-gray-400"
+                >
+                    Analyze Document
+                </button>
+            </div>
+
+            <!-- Analyzing State -->
+            <div v-if="analyzing" class="text-center py-8">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+                <h3 class="text-lg font-medium text-gray-900">Analyzing Document...</h3>
+                <p class="text-gray-600">{{ analysisStatus }}</p>
+                <div class="mt-4 space-y-2">
+                    <div v-for="step in analysisSteps" :key="step.name" class="flex items-center justify-center space-x-2">
+                        <div class="w-4 h-4 rounded-full" :class="step.completed ? 'bg-green-500' : step.active ? 'bg-blue-500 animate-pulse' : 'bg-gray-300'"></div>
+                        <span class="text-sm" :class="step.completed ? 'text-green-600' : step.active ? 'text-blue-600' : 'text-gray-500'">
+                            {{ step.name }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Display -->
+            <div v-if="result && !analyzing" class="space-y-6">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-medium text-gray-900">Analysis Results</h3>
+                    <button @click="reset" class="text-blue-500 hover:text-blue-700 text-sm">
+                        New Analysis
+                    </button>
+                </div>
+
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-4 gap-4">
+                    <div class="bg-blue-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-blue-600">{{ result.metadata?.wordCount || 0 }}</div>
+                        <div class="text-sm text-blue-800">Words</div>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-green-600">{{ Object.values(result.entities || {}).flat().length }}</div>
+                        <div class="text-sm text-green-800">Entities</div>
+                    </div>
+                    <div class="bg-yellow-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-yellow-600">{{ (result.topics || []).length }}</div>
+                        <div class="text-sm text-yellow-800">Topics</div>
+                    </div>
+                    <div class="bg-red-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-red-600">{{ (result.riskIndicators || []).length }}</div>
+                        <div class="text-sm text-red-800">Risks</div>
+                    </div>
+                </div>
+
+                <!-- Detailed Analysis Tabs -->
+                <div class="border-b border-gray-200">
+                    <nav class="flex space-x-8">
+                        <button 
+                            v-for="tab in tabs" :key="tab.id"
+                            @click="activeTab = tab.id"
+                            :class="activeTab === tab.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                            class="py-2 px-1 border-b-2 font-medium text-sm"
+                        >
+                            {{ tab.name }}
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Tab Content -->
+                <div class="mt-4">
+                    <!-- Topics Tab -->
+                    <div v-if="activeTab === 'topics'" class="space-y-4">
+                        <h4 class="font-medium text-gray-900">Key Topics</h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <canvas ref="topicsChart" width="400" height="200"></canvas>
+                            </div>
+                            <div class="space-y-2">
+                                <div v-for="topic in (result.topics || []).slice(0, 8)" :key="topic.word" class="flex justify-between items-center p-2 bg-gray-50 rounded">
+                                    <span class="font-medium">{{ topic.word }}</span>
+                                    <span class="text-sm text-gray-600">{{ topic.frequency }} times</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Entities Tab -->
+                    <div v-if="activeTab === 'entities'" class="grid grid-cols-2 gap-6">
+                        <div v-for="(entityList, type) in result.entities" :key="type">
+                            <h5 class="font-medium text-gray-900 capitalize mb-2">{{ type }}</h5>
+                            <div class="space-y-1">
+                                <div v-for="entity in entityList.slice(0, 5)" :key="entity" class="px-3 py-1 bg-blue-50 text-blue-800 rounded-full text-sm inline-block mr-2 mb-2">
+                                    {{ entity }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Risk Indicators Tab -->
+                    <div v-if="activeTab === 'risks'" class="space-y-4">
+                        <div v-for="risk in result.riskIndicators" :key="risk.type" class="border border-red-200 rounded-lg p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <h5 class="font-medium text-red-900">{{ risk.type }} Risks</h5>
+                                <span class="px-2 py-1 bg-red-100 text-red-800 rounded-full text-sm">{{ risk.instances }} found</span>
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                Examples: {{ risk.examples.join(', ') }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Tab -->
+                    <div v-if="activeTab === 'summary'" class="prose max-w-none">
+                        <div class="bg-gray-50 rounded-lg p-4">
+                            <h4 class="font-medium text-gray-900 mb-2">Analysis Summary</h4>
+                            <p class="text-gray-700">{{ result.summary }}</p>
+                        </div>
+                        
+                        <div v-if="result.recommendations" class="mt-4">
+                            <h4 class="font-medium text-gray-900 mb-2">Recommendations</h4>
+                            <ul class="list-disc list-inside space-y-1">
+                                <li v-for="rec in result.recommendations" :key="rec" class="text-gray-700">{{ rec }}</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    analyzing: false,
+                    result: null,
+                    status: 'Ready',
+                    analysisStatus: '',
+                    inputText: '',
+                    userInput: '',
+                    activeTab: 'topics',
+                    tabs: [
+                        { id: 'topics', name: 'Topics' },
+                        { id: 'entities', name: 'Entities' },
+                        { id: 'risks', name: 'Risk Indicators' },
+                        { id: 'summary', name: 'Summary' }
+                    ],
+                    analysisSteps: [
+                        { name: 'Text Processing', completed: false, active: false },
+                        { name: 'Entity Extraction', completed: false, active: false },
+                        { name: 'Topic Analysis', completed: false, active: false },
+                        { name: 'Risk Assessment', completed: false, active: false },
+                        { name: 'Summary Generation', completed: false, active: false }
+                    ]
+                }
+            },
+            computed: {
+                statusClass() {
+                    switch(this.status) {
+                        case 'Ready': return 'bg-green-100 text-green-800';
+                        case 'Analyzing': return 'bg-yellow-100 text-yellow-800';
+                        case 'Complete': return 'bg-blue-100 text-blue-800';
+                        case 'Error': return 'bg-red-100 text-red-800';
+                        default: return 'bg-gray-100 text-gray-800';
+                    }
+                }
+            },
+            methods: {
+                async analyzeDocument() {
+                    this.analyzing = true;
+                    this.status = 'Analyzing';
+                    this.analysisStatus = 'Starting analysis...';
+
+                    // Simulate analysis steps
+                    for (let i = 0; i < this.analysisSteps.length; i++) {
+                        this.analysisSteps[i].active = true;
+                        this.analysisStatus = `${this.analysisSteps[i].name}...`;
+                        
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                        
+                        this.analysisSteps[i].completed = true;
+                        this.analysisSteps[i].active = false;
+                    }
+
+                    try {
+                        const response = await fetch('/analyze', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                text: this.inputText,
+                                userInput: this.userInput,
+                                analysisType: 'comprehensive'
+                            })
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            this.result = data.analysis;
+                            this.status = 'Complete';
+                            this.analysisStatus = 'Analysis complete!';
+                            
+                            // Draw topics chart
+                            this.$nextTick(() => {
+                                this.drawTopicsChart();
+                            });
+                        } else {
+                            throw new Error('Analysis failed');
+                        }
+                    } catch (error) {
+                        this.status = 'Error';
+                        this.analysisStatus = error.message;
+                    } finally {
+                        setTimeout(() => {
+                            this.analyzing = false;
+                        }, 1000);
+                    }
+                },
+                drawTopicsChart() {
+                    if (!this.result?.topics || !this.$refs.topicsChart) return;
+                    
+                    const ctx = this.$refs.topicsChart.getContext('2d');
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: this.result.topics.slice(0, 6).map(t => t.word),
+                            datasets: [{
+                                data: this.result.topics.slice(0, 6).map(t => t.frequency),
+                                backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom'
+                                }
+                            }
+                        }
+                    });
+                },
+                reset() {
+                    this.result = null;
+                    this.analyzing = false;
+                    this.status = 'Ready';
+                    this.inputText = '';
+                    this.userInput = '';
+                    this.analysisSteps.forEach(step => {
+                        step.completed = false;
+                        step.active = false;
+                    });
+                }
+            },
+            mounted() {
+                // Listen for external commands from parent AI OS
+                window.addEventListener('message', (event) => {
+                    if (event.data.type === 'ANALYZE_TEXT') {
+                        this.inputText = event.data.text;
+                        this.userInput = event.data.userInput || '';
+                        this.analyzeDocument();
+                    }
+                });
+
+                // Notify parent that tool is ready
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: 'TOOL_READY', tool: 'document-analyzer' }, '*');
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

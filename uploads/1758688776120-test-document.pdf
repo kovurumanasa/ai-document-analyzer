@@ -1,0 +1,30 @@
+Sample Compliance Test Report
+
+Title: Product Security and Compliance Assessment
+Date: September 20, 2025
+Prepared by: QA Engineering Team
+
+Executive Summary
+The product underwent a comprehensive review of its security features and compliance status with industry standards including ISO 9001 and AES-256 encryption mandates. Overall, the system demonstrates strong security controls, though a small number of issues were detected related to data encryption and process documentation.
+
+Findings
+All user credentials are protected using multi-factor authentication.
+
+Data at rest encryption uses AES-256, except for one legacy backup service that still uses AES-128.
+
+Regular vulnerability scans are conducted, and no critical security flaws were detected in the current build.
+
+Some documentation for incident response is missing according to ISO 9001 section 8.5.
+
+Risk Assessment
+No critical risks detected.
+Noted risks:
+
+Legacy backup service may be vulnerable because of outdated encryption.
+
+Lack of process documentation could slow incident response in emergencies.
+
+Conclusion
+The product substantially meets compliance regulations. It is recommended to upgrade the legacy backup encryption and update incident response documentation to eliminate remaining risks.
+
+End of Report

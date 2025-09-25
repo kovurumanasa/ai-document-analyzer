@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Compliance Checker Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-6">
+  <div class="max-w-4xl mx-auto bg-white rounded shadow p-6">
+    <h1 class="text-2xl font-bold mb-4">Compliance Checker</h1>
+    <textarea id="documentText" class="w-full h-40 border p-2 mb-4" placeholder="Paste document text here..."></textarea>
+    <input id="normsInput" type="text" class="w-full border p-2 mb-4" placeholder="Comma separated norms (e.g., ISO 9001, GDPR)" />
+    <button onclick="checkCompliance()" class="px-4 py-2 bg-blue-600 text-white rounded">Check Compliance</button>
+
+    <pre id="output" class="mt-6 whitespace-pre-wrap bg-gray-100 p-4 rounded"></pre>
+  </div>
+
+  <script>
+    async function checkCompliance() {
+      const docText = document.getElementById('documentText').value;
+      const normsStr = document.getElementById('normsInput').value;
+      const norms = normsStr.split(',').map(s => s.trim()).filter(Boolean);
+
+      const response = await fetch('/check', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ text: docText, norms })
+      });
+
+      const data = await response.json();
+      document.getElementById('output').textContent = JSON.stringify(data, null, 2);
+    }
+  </script>
+</body>
+</html>
