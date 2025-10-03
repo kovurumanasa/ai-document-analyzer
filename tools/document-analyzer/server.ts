@@ -77,7 +77,7 @@ function extractEntities(doc) {
     people: doc.people().out('array'),
     places: doc.places().out('array'),
     organizations: doc.organizations().out('array'),
-    dates: doc.dates().out('array'),
+    // dates: doc.dates().out('array'),
     money: doc.money().out('array'),
     percentages: doc.percentages().out('array')
   };
@@ -104,7 +104,7 @@ function extractTopics(text) {
 
 function analyzeSentiment(text) {
   const analyzer = new natural.SentimentAnalyzer('English', 
-    natural.PorterStemmer, ['negation']);
+    natural.PorterStemmer, 'afinn');
   const tokenizer = new natural.WordTokenizer();
   
   const tokens = tokenizer.tokenize(text);
